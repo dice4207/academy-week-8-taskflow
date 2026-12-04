@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
-import { createTask, listTasks } from './api/tasksApi.js';
+import { createTask, deleteTask, listTasks, updateTask } from './api/tasksApi.js';
 import Header from './components/Header.jsx';
 import TaskForm from './components/TaskForm.jsx';
 
@@ -39,8 +39,11 @@ function SignIn() {
 
 function Dashboard({ token, signOut }) {
   const [tasks, setTasks] = useState([]);
+  const [filter, setFilter] = useState('all');
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
+  const openCount = tasks.filter(task => task.status === 'todo').length;
+  const visibleTasks = filter === 'all' ? tasks : tasks.filter(task => task.status === filter);
 
   useEffect(() => {
     const abort = new AbortController();
@@ -54,28 +57,47 @@ function Dashboard({ token, signOut }) {
     return () => abort.abort();
   }, [token]);
 
-  async function add(title) {
+  async function changeTasks(action, apply) {
     setBusy(true);
     setError('');
     try {
-      const task = await createTask(token, title);
-      setTasks(items => [task, ...items]);
+      const result = await action();
+      setTasks(items => apply(items, result));
       return true;
     } catch (failure) {
       setError(failure.message);
       return false;
-    } finally { setBusy(false); }
+    } finally {
+      setBusy(false);
+    }
   }
 
   return <main>
-    <Header openCount={tasks.filter(task => task.status === 'todo').length} />
+    <Header openCount={openCount} />
     <button type="button" onClick={signOut}>Sign out</button>
-    <TaskForm busy={busy} onAdd={add} />
+    <TaskForm busy={busy} onAdd={title => changeTasks(
+      () => createTask(token, title), (items, task) => [task, ...items],
+    )} />
+    <label htmlFor="status-filter">Filter by status</label>
+    <select id="status-filter" value={filter} onChange={event => setFilter(event.target.value)}>
+      <option value="all">All</option>
+      <option value="todo">Open</option>
+      <option value="done">Done</option>
+    </select>
     {error && <p role="alert">{error}</p>}
-    {!busy && !error && tasks.length === 0 && <p>Add your first task.</p>}
-    <ul className="task-grid">{tasks.map(task => <li className="task-card" key={task.id}>
-      <strong>{task.title}</strong><span>{task.status === 'done' ? 'Done' : 'Open'}</span>
-      {/* TODO: Add Complete and Delete controls using updateTask and deleteTask. */}
+    {!busy && !error && visibleTasks.length === 0 && <p role="status">
+      {tasks.length === 0 ? 'Add your first task.' : 'No tasks match this filter.'}
+    </p>}
+    <ul className="task-grid" aria-busy={busy}>{visibleTasks.map(task => <li className="task-card" key={task.id}>
+      <strong>{task.title}</strong>
+      <span>{task.status === 'done' ? 'Done' : 'Open'}</span>
+      <button type="button" disabled={busy || task.status === 'done'} onClick={() => changeTasks(
+        () => updateTask(token, task.id, 'done'),
+        (items, updated) => items.map(item => item.id === updated.id ? updated : item),
+      )}>Complete</button>
+      <button type="button" disabled={busy} onClick={() => changeTasks(
+        () => deleteTask(token, task.id), items => items.filter(item => item.id !== task.id),
+      )}>Delete</button>
     </li>)}</ul>
   </main>;
 }
