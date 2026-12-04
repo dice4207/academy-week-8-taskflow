@@ -55,6 +55,7 @@ test('JWT signup, login, and task ownership protect the live API', { timeout: 30
   const { default: app } = await import('../server/src/server.js');
   const { default: User } = await import('../server/src/models/User.js');
   await User.init();
+  let token, taskId;
   await runServer(app, async base => {
     assert.equal((await request(base, '/tasks')).status, 401);
     const account = email => ({ email, password: 'taskflow-grade-password' });
@@ -67,18 +68,28 @@ test('JWT signup, login, and task ownership protect the live API', { timeout: 30
     assert.equal((await request(base, '/auth/signup', 'POST', credentials)).status, 409);
     const login = await request(base, '/auth/login', 'POST', credentials);
     assert.equal(login.status, 200);
-    const { token } = await login.json();
+    ({ token } = await login.json());
     const other = await request(base, '/auth/signup', 'POST', account('reviewer@example.test'));
     assert.equal(other.status, 201);
     const { token: otherToken } = await other.json();
     const created = await request(base, '/tasks', 'POST', { title: 'Private task' }, token);
     assert.equal(created.status, 201);
     const { id } = await created.json();
+    taskId = id;
     assert.ok((await (await request(base, '/tasks', 'GET', undefined, token)).json()).some(task => task.id === id));
     assert.deepEqual(await (await request(base, '/tasks', 'GET', undefined, otherToken)).json(), []);
     assert.equal((await request(base, '/tasks/' + id, 'PATCH', { status: 'done' }, otherToken)).status, 404);
     assert.equal((await request(base, '/tasks/' + id, 'DELETE', undefined, otherToken)).status, 404);
     assert.equal((await request(base, '/tasks/' + id, 'PATCH', { status: 'done' }, token)).status, 200);
-    assert.equal((await request(base, '/tasks/' + id, 'DELETE', undefined, token)).status, 204);
+  });
+  await mongoose.disconnect();
+  await mongoose.connect(uri, { dbName, serverSelectionTimeoutMS: 5000 });
+  await runServer(app, async base => {
+    const response = await request(base, '/tasks', 'GET', undefined, token);
+    assert.equal(response.status, 200);
+    const saved = (await response.json()).find(task => task.id === taskId);
+    assert.equal(saved?.title, 'Private task');
+    assert.equal(saved?.status, 'done');
+    assert.equal((await request(base, '/tasks/' + taskId, 'DELETE', undefined, token)).status, 204);
   });
 }));
