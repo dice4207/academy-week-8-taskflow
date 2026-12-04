@@ -1,0 +1,21 @@
+* { box-sizing: border-box; }
+:root { font-family: system-ui, sans-serif; color: #1c2c40; background: #edf2f7; }
+body { margin: 0; }
+.dashboard { display: grid; grid-template-columns: 1fr; min-height: 100vh; }
+.sidebar { background: #172942; color: #fff; padding: 1.25rem; }
+.brand { font-weight: 750; font-size: 1.35rem; margin-top: 0; }
+nav { display: flex; flex-wrap: wrap; gap: 1rem; }
+nav a { color: #fff; }
+main { padding: clamp(1rem, 4vw, 2.5rem); min-width: 0; }
+form { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-block: 1rem; }
+input, button, select { font: inherit; padding: .45rem .65rem; max-width: 100%; }
+button { background: #194179; color: #fff; border: 1px solid #194179; border-radius: .35rem; cursor: pointer; }
+button:disabled { opacity: .65; }
+:focus-visible { outline: 3px solid #b05b00; outline-offset: 3px; }
+.task-grid { list-style: none; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+.task-card, .quote-panel { background: #fff; border-radius: .6rem; border: 1px solid #bfccd9; padding: 1rem; }
+.task-card { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .6rem; overflow-wrap: anywhere; }
+@media (min-width: 48rem) {
+  .dashboard { grid-template-columns: 12rem minmax(0, 1fr); }
+  nav { flex-direction: column; }
+}

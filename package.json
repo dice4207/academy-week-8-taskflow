@@ -1,0 +1,8 @@
+{
+  "name": "mern-bootcamp-week-08",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test && npm run build --prefix client"
+  }
+}
